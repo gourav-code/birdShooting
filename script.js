@@ -1,94 +1,111 @@
-/** @type {HTMLCanvasElement} */
+import { Floor } from "./floor.js";
+import { Bullet } from "./bullet.js";
+import { Player } from "./player.js";
+import { Bird } from "./bird.js";
+import { drawScore, drawgameOver, restartGame, togglePause, collisionDetection } from "./util.js";
+
 const canvas = document.getElementById("myCanvas");
 const ctx = canvas.getContext("2d");
-CANVAS_WIDTH = canvas.width = window.innerWidth;
-CANVAS_HEIGHT = canvas.height = window.innerHeight;
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
 
 const canvas1 = document.getElementById("canvasHitBox");
 const collisionCTX = canvas1.getContext("2d");
 canvas1.width = window.innerWidth;
 canvas1.height = window.innerHeight;
 
-let interval = 900;
+let interval = 2000;
 let lastTime = 0;
-let nextBirdTime = 0;
+let nextBirdTime = 10;
 let bird = [];
 let explosion = [];
+let bullets = [];
 let score = 0;
 let gameOver = false;
 let isPaused = false;
+let direction = "right";
+let motion = false;
+const floorSpeed = 0;
+const floorHeight = 70;
+const maxHeightForBird = 20;
+let fire = false;
 ctx.font = '50px Impact';
+let fps = 60;
+let bulletInterval = 10000/fps;
+let lastbullet = 0;
 
-function drawScore(){
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'black';
-    ctx.fillText('Score : ' + score, 45, 75);
-    ctx.fillStyle = 'white';
-    ctx.fillText('Score : ' + score, 50, 75);
+
+// window.addEventListener('click', (clickCoord)=> {
     
-}
-
-function drawgameOver(){
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'black';
-    ctx.fillText('GAME OVER, Score: ' + score, canvas.width/2, canvas.height/2);
-
-    ctx.fillStyle = 'white';
-    ctx.fillText('GAME OVER, Score: ' + score, canvas.width/2 - 5, canvas.height/2 - 5);
-    
-    ctx.font = '30px Impact';
-    ctx.fillStyle = 'yellow';
-    ctx.fillText('Press SPACE to Restart', canvas.width/2, canvas.height/2 + 60);
-    ctx.font = '50px Impact'; // reset font for next frame
-}
-
-function restartGame() {
-    bird = [];
-    explosion = [];
-    score = 0;
-    gameOver = false;
-    nextBirdTime = 0;
-    lastTime = 0;
-    animate(0);
-}
-
-function togglePause() {
-    if (gameOver) return; // can't pause if game is already over
-
-    isPaused = !isPaused;
-
-    if (!isPaused) {
-        // resume the loop
-        lastTime = performance.now();
-        animate(lastTime);
-    }
-}
-
-
-window.addEventListener('click', (clickCoord)=> {
-    
-    const detectedColor = collisionCTX.getImageData(clickCoord.x, clickCoord.y, 1, 1);
-    const pointColor = detectedColor.data;
-    bird.forEach( tmp => {
-        if(pointColor[0] == tmp.color[0] && pointColor[1] == tmp.color[1] && pointColor[2] == tmp.color[2]){
-            tmp.marked = true;
-            score++;
-            explosion.push(new Explosion(tmp.x, tmp.y, tmp.width));
-        }
-    });
-});
+//     const detectedColor = collisionCTX.getImageData(clickCoord.x, clickCoord.y, 1, 1);
+//     const pointColor = detectedColor.data;
+//     bird.forEach( tmp => {
+//         if(pointColor[0] == tmp.color[0] && pointColor[1] == tmp.color[1] && pointColor[2] == tmp.color[2]){
+//             tmp.marked = true;
+//             score++;
+//             explosion.push(new Explosion(tmp.x, tmp.y, tmp.width));
+//         }
+//     });
+// });
 
 window.addEventListener('keydown', (e) => {
-    if (gameOver && e.code === 'Space') {
+    if (gameOver && e.key === ' ') {
         restartGame();
-    } else if (!gameOver && e.code === 'Space') {
-        togglePause();
+    } else if (!gameOver && e.key === ' ') {
+        togglePause(gameOver, isPaused);
+    }
+    if( e.key === 'p' ){
+        // backgroundMusic.pause();
+    }
+    if( e.key === 'f'){
+        fire = true;
+    }
+
+    if(e.key === "ArrowLeft"){ 
+        direction = "left";
+        motion = true;
+
+    }
+    if(e.key === "ArrowRight"){
+        direction = 'right';
+        motion = true;
+    }
+    if(e.key === "ArrowDown"){
+        direction = 'down';
+        motion = true;
+    }
+    if(e.key === "ArrowUp"){
+        direction = 'up';
+        motion = true;
     }
 });
 
-const backgroundMusic = document.getElementById("bgMusic");
-backgroundMusic.volume = 0.5;
-backgroundMusic.play().catch(err => console.log("Autoplay blocked:", err));
+window.addEventListener('keyup', (e) => {
+    if(e.key === 'f'){
+        fire = false;
+    }
+    if(e.key === "ArrowLeft"){ 
+        direction = 'right';
+        motion = false;
+
+    }
+    else if(e.key === "ArrowRight"){
+        direction = 'right';
+        motion = false;
+    }
+    else if(e.key === "ArrowDown"){
+        direction = 'right';
+        motion = false;
+    }
+    else if(e.key === "ArrowUp"){
+        direction = 'right';
+        motion = false;
+    }
+});
+
+// const backgroundMusic = document.getElementById("bgMusic");
+// backgroundMusic.volume = 0.5;
+// backgroundMusic.play().catch(err => console.log("Autoplay blocked:", err));
 
 
 
@@ -107,64 +124,22 @@ class Explosion{
         this.marked = true;
 
     }
-    update(deltaTime){
+    update(deltaTime, gameOver){
         if(this.currTime > this.newImageInterval){
             this.frame > 4 ? this.marked = false : this.frame++;
             this.currTime = 0;
         }
         this.currTime += deltaTime;
     }
-    draw(){
-        ctx.drawImage(this.image, this.frame*this.spriteWidth, 0,
+    draw(context){
+        context.drawImage(this.image, this.frame*this.spriteWidth, 0,
             this.spriteWidth, this.spriteHeight, this.x, this.y,
             this.size, this.spriteHeight);
     }
 }
 
-class Bird {
-    constructor(){
-        this.spriteWidth = 271;
-        this.spriteHeight = 194;
-        this.sizeModifier = 0.2 + 0.6*Math.random();
-        this.width = this.spriteWidth*this.sizeModifier;
-        this.height = this.spriteHeight*this.sizeModifier;
-        this.x = window.innerWidth;
-        this.y = (canvas.height - this.height)*Math.random();
-        this.speedX = 1+5*Math.random();
-        this.speedY = 1 + 5*Math.random() - 2.5;
-        this.marked = false;
-        this.image = new Image();
-        this.image.src = 'enemy_raven.png';
-        this.frame = 0;
-        this.lastFlap = 0;
-        this.flapInterval = 100 + 50*this.sizeModifier;
-        this.color = [Math.floor(Math.random()*255),Math.floor(Math.random()*255),Math.floor(Math.random()*255)];
-        this.colorText = 'rgb(' + this.color[0] + ','+ this.color[1] + ','+ this.color[2] + ')';
-
-    }
-    update(deltaTime){
-        this.x -= this.speedX;
-        this.y += this.speedY;
-        if(this.x < -this.width){
-            this.marked = true;
-            gameOver = true;
-        }
-        if(this.y < 0 || this.y > canvas.height-this.height){
-            this.speedY = -this.speedY; 
-        }
-        if(this.lastFlap > this.flapInterval){
-            this.frame > 4 ? this.frame = 0 : this.frame++;
-            this.lastFlap = 0;
-        }
-        this.lastFlap += deltaTime;
-    }
-    draw(){
-        collisionCTX.fillStyle = this.colorText;
-        collisionCTX.fillRect(this.x,this.y,this.width,this.height);
-        ctx.drawImage(this.image, this.frame*this.spriteWidth, 0, this.spriteWidth, this.spriteHeight,
-            this.x, this.y, this.width, this.height);
-    }
-}
+const floor = new Floor(floorHeight);
+const player = new Player(floorHeight);
 
 function animate(timestamp){
     
@@ -174,16 +149,45 @@ function animate(timestamp){
     let deltaTime = timestamp - lastTime;
     lastTime = timestamp;
     nextBirdTime += deltaTime;
+    player.update(motion, direction);
+    if(fire && (timestamp - lastbullet >= bulletInterval)){
+        bullets.push(player.shoot());
+        lastbullet = timestamp;
+    }
     if(nextBirdTime > interval){
-        bird.push(new Bird());
+        bird.push(new Bird(maxHeightForBird, floorHeight));
         nextBirdTime = 0;
     }
-    drawScore();
-    [...bird, ...explosion].forEach(tmp => tmp.update(deltaTime));
-    [...bird, ...explosion].forEach(tmp => tmp.draw());
+    bullets.forEach(tmp => {
+        tmp.update();
+        for (const tmpBird of bird){
+            if(collisionDetection(tmpBird, tmp)){
+                tmpBird.marked = true;
+                tmp.marked = true;
+                score++;
+                explosion.push(new Explosion(tmpBird.x, tmpBird.y, tmpBird.width));
+                break;
+            }
+        }
+    });
+    bullets = bullets.filter(tmp => !tmp.marked);
+    for (const tmpBird of bird){
+        if(collisionDetection(tmpBird, player)){
+            tmpBird.marked = true;
+            gameOver = true;
+            break;
+        }
+    }
     bird = bird.filter(obj => !obj.marked);
+    
+    drawScore(ctx, score);
+    [...bird, ...explosion].forEach(tmp => tmp.update(deltaTime, gameOver));
+    [...bird, ...explosion].forEach(tmp => tmp.draw(ctx));
+    floor.draw(ctx);
+    player.draw(ctx,collisionCTX, gameOver);
+    bullets.forEach(tmp => tmp.draw(ctx, collisionCTX));
     if(!gameOver) requestAnimationFrame(animate);  
-    else drawgameOver();
+    else drawgameOver(ctx, score, canvas.width, canvas.height);
 
 }
 
