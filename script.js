@@ -1,7 +1,9 @@
 import { Floor } from "./floor.js";
 import { Bullet } from "./bullet.js";
+import { Dragon } from "./dragon.js";
 import { Player } from "./player.js";
 import { Bird } from "./bird.js";
+import { Fireball } from "./fireball.js";
 import { drawScore, drawgameOver, restartGame, togglePause, collisionDetection } from "./util.js";
 
 const canvas = document.getElementById("myCanvas");
@@ -18,9 +20,12 @@ let interval = 2000;
 let lastTime = 0;
 let nextBirdTime = 10;
 let bird = [];
+let dragons = [];
 let explosion = [];
 let bullets = [];
+let fireBall = [];
 let score = 0;
+let fireProbability = 0.006;
 let gameOver = false;
 let isPaused = false;
 let direction = "right";
@@ -156,20 +161,39 @@ function animate(timestamp){
     }
     if(nextBirdTime > interval){
         bird.push(new Bird(maxHeightForBird, floorHeight));
+        dragons.push(new Dragon(maxHeightForBird, floorHeight));
         nextBirdTime = 0;
     }
+
+    dragons.forEach(tmp => {
+        if(Math.random() <= fireProbability){
+            const { x:tmpX, y:tmpY, sizeModifier:tmpsizeModifier} = tmp.getCoordinate();
+            fireBall.push(new Fireball(tmpX, tmpY, tmpsizeModifier));
+        }
+    });
+
     bullets.forEach(tmp => {
         tmp.update();
         for (const tmpBird of bird){
             if(collisionDetection(tmpBird, tmp)){
                 tmpBird.marked = true;
                 tmp.marked = true;
-                score++;
+                score += tmpBird.points;
                 explosion.push(new Explosion(tmpBird.x, tmpBird.y, tmpBird.width));
                 break;
             }
         }
+        for( const tmpDragon of dragons){
+            if(collisionDetection(tmpDragon, tmp)){
+                tmpDragon.marked =true;
+                tmp.marked = true;
+                score += tmpDragon.points;
+                explosion.push(new Explosion(tmpDragon.x, tmpDragon.y, tmpDragon.width));
+                break;
+            }
+        }
     });
+    
     bullets = bullets.filter(tmp => !tmp.marked);
     for (const tmpBird of bird){
         if(collisionDetection(tmpBird, player)){
@@ -178,11 +202,28 @@ function animate(timestamp){
             break;
         }
     }
+    for (const tmpDragon of dragons){
+        if(collisionDetection(tmpDragon, player)){
+            tmpDragon.marked = true;
+            gameOver = true;
+            break;
+        }
+    }
+    for(const tmpFireBall of fireBall){
+        if(collisionDetection(tmpFireBall, player)){
+            tmpFireBall.marked = true;
+            gameOver = true;
+            break;
+        }
+    }
+    fireBall = fireBall.filter(obj => !obj.marked);
     bird = bird.filter(obj => !obj.marked);
-    
+    dragons = dragons.filter(obj => !obj.marked);
     drawScore(ctx, score);
-    [...bird, ...explosion].forEach(tmp => tmp.update(deltaTime, gameOver));
-    [...bird, ...explosion].forEach(tmp => tmp.draw(ctx));
+    fireBall.forEach(tmp => tmp.update(deltaTime));
+    [...bird, ...dragons ,...explosion].forEach(tmp => tmp.update(deltaTime, gameOver));
+    [...bird, ...dragons,...explosion].forEach(tmp => tmp.draw(ctx));
+    fireBall.forEach(tmp => tmp.draw(ctx, collisionCTX));
     floor.draw(ctx);
     player.draw(ctx,collisionCTX, gameOver);
     bullets.forEach(tmp => tmp.draw(ctx, collisionCTX));

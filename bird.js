@@ -15,6 +15,7 @@ export class Bird {
         this.hitheight = this.height-20;
         this.speedX = 1+1*Math.random();
         this.speedY = 1 + 5*Math.random() - 2.5;
+        this.points = 1;
         this.marked = false;
         this.image = new Image();
         this.image.src = 'enemy_raven.png';

@@ -33,12 +33,12 @@ export function drawgameOver(context, score, width, height){
 }
 
 export function restartGame() {
-    bird = [];
-    explosion = [];
-    score = 0;
-    gameOver = false;
-    nextBirdTime = 0;
-    lastTime = 0;
+    let bird = [];
+    let explosion = [];
+    let score = 0;
+    let gameOver = false;
+    let nextBirdTime = 0;
+    let lastTime = 0;
     animate(0);
 }
 
