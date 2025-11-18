@@ -1,6 +1,8 @@
 import { Bullet } from "./bullet.js";
+import { collisionDetection } from "./util.js";
 export class Player {
-    constructor(floorHeight){
+    constructor(game){
+        this.game = game;
         this.mx = 210;
         this.my = 105;
         this.spriteWidth = 186;
@@ -11,7 +13,7 @@ export class Player {
         this.maxXSpeed = 5;
         this.acceleration = 0.2;
         this.interval = 4;
-        this.floorHeight = floorHeight;
+        this.floorHeight = this.game.floorHeight;
         this.imagePlayer = new Image();
         this.imagePlayer.src = "./asset/Fokker_default.png";
         this.blastPlayer1 = new Image();
@@ -66,21 +68,44 @@ export class Player {
             
     }
 
-    shoot(){
-        return new Bullet(this.x, this.y);
+    collision(){
+        for (const tmpBird of this.game.bird){
+            if(collisionDetection(tmpBird, this)){
+                tmpBird.marked = true;
+                this.game.gameOver = true;
+                break;
+            }
+        }
+        for (const tmpDragon of this.game.dragons){
+            if(collisionDetection(tmpDragon, this)){
+                tmpDragon.marked = true;
+                this.game.gameOver = true;
+                break;
+            }
+        }
+        for(const tmpFireBall of this.game.fireBall){
+            if(collisionDetection(tmpFireBall, this)){
+                tmpFireBall.marked = true;
+                this.game.gameOver = true;
+                break;
+            }
+        }
     }
+
+    shoot(){
+        return new Bullet(this.game);
+    }
+
     blast(context, index){
         if (index >= this.blastAnimation.length) return;
         context.drawImage(this.blastAnimation[index], this.x, this.y, this.spriteWidth, this.spriteHeight);
         setTimeout(() => this.blast(context, ++index), this.blastInterval);
     }
-    draw(context, collisionCTX, gameOver){
+    draw(context, collisionCTX){
         
-        if(gameOver) {
+        if(this.game.gameOver) {
             let index = 0;
             this.blast(context, index);
-            // setTimeout(() => this.blast(context, index++), 500);
-            // console.log("yashika");
             return;
         }
         // collisionCTX.strokeStyle = "red";
